@@ -5,6 +5,15 @@ const ID_CONTINUE = /^[$\u200c\u200d\p{ID_Continue}]$/u;
 const ID = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
 
 /**
+ * Null object perf optimization. Faster than `Object.create(null)` and `{ __proto__: null }`.
+ */
+const NullObject = /* @__PURE__ */ (() => {
+  const C = function () {};
+  C.prototype = Object.create(null);
+  return C;
+})() as unknown as { new (): any };
+
+/**
  * Encode a string into another string.
  */
 export type Encode = (value: string) => string;
@@ -418,7 +427,7 @@ export function match<P extends ParamData>(
     if (!m) return false;
 
     const path = m[0];
-    const params = Object.create(null);
+    const params = new NullObject();
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue;
