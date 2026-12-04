@@ -1,6 +1,6 @@
 {
   "name": "path-to-regexp",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "Express style path to RegExp utility",
   "keywords": [
     "express",
