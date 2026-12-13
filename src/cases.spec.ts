@@ -2371,6 +2371,15 @@ export const MATCH_TESTS: MatchTestSet[] = [
     ],
   },
   {
+    path: "/*a--:b-c",
+    tests: [
+      {
+        input: "/x--y--c",
+        expected: { path: "/x--y--c", params: { a: ["x"], b: "y-" } },
+      },
+    ],
+  },
+  {
     path: "/:a--*b",
     tests: [
       {
