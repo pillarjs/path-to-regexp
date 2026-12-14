@@ -1,0 +1,102 @@
+name: ci
+
+# Test matrix for the 0.1.x maintenance line, mirroring Express 4.x
+# (engines: node >= 0.10.0). io.js runs in iojs.yml.
+
+on:
+  push:
+    branches:
+      - '0.1.x'
+    paths-ignore:
+      - '*.md'
+  pull_request:
+    paths-ignore:
+      - '*.md'
+
+permissions:
+  contents: read
+
+# Cancel in progress runs for the same PR/branch when a new one starts.
+concurrency:
+  group: "${{ github.workflow }} ✨ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node.js ${{ matrix.node-version }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version:
+          - "0.10"
+          - "0.12"
+          - "4"
+          - "5"
+          - "6"
+          - "7"
+          - "8"
+          - "9"
+          - "10"
+          - "11"
+          - "12"
+          - "13"
+          - "14"
+          - "15"
+          - "16"
+          - "17"
+          - "18"
+          - "19"
+          - "20"
+          - "21"
+          - "22"
+          - "23"
+          - "24"
+          - "25"
+          - "26"
+        # Install a working npm in some specific cases
+        include:
+          # npm isn't installed on windows with setup-node for 0.10 and 0.12,
+          # which ends up choking when npm uses es6
+          - node-version: "0.10"
+            npm-version: "npm@2.15.1"
+
+          - node-version: "0.12"
+            npm-version: "npm@2.15.11"
+
+          # fixes https://github.com/npm/cli/issues/681
+          - node-version: "5"
+            npm-version: "npm@3.10.10"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false # Avoid dependency cache poisoning.
+
+      - name: Npm version fixes
+        if: ${{ matrix.npm-version != '' }}
+        run: npm install -g ${{ matrix.npm-version }}
+
+      - name: Configure npm loglevel
+        run: npm config set loglevel error
+        shell: bash
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Output Node and npm versions
+        shell: bash
+        run: |
+          echo "Node.js version: $(node -v)"
+          echo "npm version: $(npm -v)"
+
+      - name: Run tests
+        shell: bash
+        run: npm test
