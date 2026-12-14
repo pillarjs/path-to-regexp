@@ -1,0 +1,70 @@
+name: release
+
+# Release workflow for the 0.1.x maintenance line (used by Express 4).
+# GitHub runs the copy of this file that is in the tagged commit, so this
+# version only applies to tags created on 0.1.x. Master keeps its own copy.
+# The filename and the "release" environment must stay the same as on master
+# so the npm trusted publisher configuration matches.
+
+on:
+  push:
+    tags:
+      - "v0.1.*"
+
+concurrency:
+  group: "${{ github.workflow }} ✨ ${{ github.ref }}"
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+    permissions:
+      contents: read
+      id-token: write # Required for npm trusted publishing.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "lts/*"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # Avoid dependency cache poisoning.
+
+      # npm stage publish requires npm >= 11.15.0
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
+      # The 0.1.x line is published under the "express" dist-tag and must never
+      # move "latest". Refuse to publish if the tag does not match the version
+      # in package.json, or if the version is not a 0.1.x release.
+      - name: Check tag matches package version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          node <<'EOF'
+          const { version } = require('./package.json')
+          const tag = process.env.TAG_NAME
+          if (!/^0\.1\.\d+$/.test(version)) {
+            throw new Error(`Version ${version} is not a 0.1.x release`)
+          }
+          if (tag !== `v${version}`) {
+            throw new Error(`Tag ${tag} does not match package.json version ${version}`)
+          }
+          console.log(`Publishing path-to-regexp@${version} with dist-tag "express"`)
+          EOF
+
+      # No lockfile on this branch, so install instead of ci.
+      - run: npm install --ignore-scripts
+      - run: npm test
+
+      - name: Stage publish to npm
+        run: npm stage publish --tag express
