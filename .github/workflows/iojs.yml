@@ -1,0 +1,61 @@
+name: iojs-ci
+
+# io.js test matrix for the 0.1.x maintenance line, mirroring Express 4.x.
+# setup-node cannot install io.js, so nvm is used instead.
+
+on:
+  push:
+    branches:
+      - '0.1.x'
+    paths-ignore:
+      - '*.md'
+  pull_request:
+    paths-ignore:
+      - '*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} ✨ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: io.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["1.8", "2.5", "3.3"]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install io.js ${{ matrix.node-version }}
+        shell: bash -eo pipefail -l {0}
+        env:
+          NODE_VERSION: ${{ matrix.node-version }}
+        run: |
+          nvm install --default "$NODE_VERSION"
+          dirname "$(nvm which "$NODE_VERSION")" >> "$GITHUB_PATH"
+
+      - name: Configure npm
+        run: |
+          npm config set loglevel error
+          npm config set shrinkwrap false
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Output io.js and npm versions
+        shell: bash
+        run: |
+          echo "io.js version: $(node -v)"
+          echo "npm version: $(npm -v)"
+
+      - name: Run tests
+        shell: bash
+        run: npm test
