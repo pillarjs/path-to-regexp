@@ -577,7 +577,17 @@ function toRegExpSource(
       if (token.type === "param") {
         if (hasSegmentWildcard) {
           const value = negate(delimiter, prefix);
-          result += `(${value}+?|${value}*${escape(prefix)})`;
+          let end = escape(prefix);
+
+          if (prefix.length > 1) {
+            const overlaps = [end];
+            for (let i = prefix.length - 1; i > 0; i--) {
+              overlaps.push(escape(prefix.slice(0, i)));
+            }
+            end = `(?:${overlaps.join("|")})`;
+          }
+
+          result += `(${value}+?|${value}*${end})`;
         } else {
           const text = textRemaining(index);
 
