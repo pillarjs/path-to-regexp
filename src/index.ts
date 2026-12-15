@@ -419,7 +419,11 @@ export function match<P extends ParamData>(
   const decoders = keys.map((key) => {
     if (decode === false) return NOOP_VALUE;
     if (key.type === "param") return decode;
-    return (value: string) => value.split(delimiter).map(decode);
+    const separator =
+      regexp.ignoreCase && delimiter.toLowerCase() !== delimiter.toUpperCase()
+        ? new RegExp(escape(delimiter), "i")
+        : delimiter;
+    return (value: string) => value.split(separator).map(decode);
   });
 
   return function match(input: string) {

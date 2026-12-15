@@ -19,6 +19,20 @@ import {
  * Dynamically generate the entire test suite.
  */
 describe("path-to-regexp", () => {
+  it("splits wildcards using the same case sensitivity as the path", () => {
+    const path = "rootX*parts";
+    const input = "rootXoneXtwoxthree";
+
+    expect(match(path, { delimiter: "X" })(input)).toEqual({
+      path: input,
+      params: { parts: ["one", "two", "three"] },
+    });
+    expect(match(path, { delimiter: "X", sensitive: true })(input)).toEqual({
+      path: input,
+      params: { parts: ["one", "twoxthree"] },
+    });
+  });
+
   describe("PathError", () => {
     it("should contain original path and debug url", () => {
       const error = new PathError(
