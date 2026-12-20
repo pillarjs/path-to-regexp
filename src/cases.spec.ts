@@ -392,6 +392,12 @@ export const COMPILE_TESTS: CompileTestSet[] = [
     tests: [
       { input: { test: "123" }, expected: "/123" },
       { input: { test: "123/xyz" }, expected: "/123/xyz" },
+      { input: { test: ["123"] }, expected: "/123" },
+      { input: { test: ["123", "xyz"] }, expected: "/123/xyz" },
+      { input: { test: ["123", "x yz"] }, expected: "/123/x yz" },
+      { input: { test: [] }, expected: null },
+      { input: { test: [""] }, expected: null },
+      { input: { test: "" }, expected: null },
     ],
   },
   {

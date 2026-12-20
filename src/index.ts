@@ -336,12 +336,26 @@ function tokenToFunction(
 
   const encodeValue = encode || NOOP_VALUE;
 
-  if (token.type === "wildcard" && encode !== false) {
+  if (token.type === "wildcard") {
     return (data, missing) => {
       const value = data[token.name];
       if (value == null) {
         missing.push(token.name);
         return "";
+      }
+
+      // With `encode: false` a raw string is also accepted, so a path
+      // captured with `decode: false` can be compiled back as-is. An
+      // array (the shape `match` returns by default) is joined with the
+      // delimiter, without encoding each segment.
+      if (encode === false && typeof value === "string") {
+        if (value.length === 0) {
+          throw new TypeError(
+            `Expected "${token.name}" to be a non-empty string`,
+          );
+        }
+
+        return value;
       }
 
       if (!Array.isArray(value) || value.length === 0) {
