@@ -116,6 +116,17 @@ describe("path-to-regexp", () => {
         );
       },
     );
+
+    it.each([
+      ["/😀/!", "Unexpected ! at index 3"],
+      ["/😀\\", "Unexpected end after \\ at index 3"],
+      ['/😀/:"foo', "Unterminated quote at index 4"],
+    ])(
+      "should report code-point index after astral characters: %s",
+      (path, message) => {
+        expect(() => parse(path)).toThrow(new PathError(message, path));
+      },
+    );
   });
 
   describe("compile errors", () => {
@@ -226,6 +237,40 @@ describe("path-to-regexp", () => {
       expect(() =>
         stringify({ tokens: [{ type: "unknown", value: "test" } as any] }),
       ).toThrow(new TypeError("Unknown token type: unknown"));
+    });
+  });
+
+  describe("match decoding", () => {
+    it("should decode percent-encoded params and reject malformed %", () => {
+      const fn = match("/user/:id");
+
+      expect(fn("/user/hello%20world")).toEqual({
+        path: "/user/hello%20world",
+        params: { id: "hello world" },
+      });
+      expect(() => fn("/user/%E0%A4%A")).toThrow(URIError);
+    });
+
+    it("should decode wildcard segments and support custom decode", () => {
+      const fn = match("/files/*path");
+
+      expect(fn("/files/a/b/c")).toEqual({
+        path: "/files/a/b/c",
+        params: { path: ["a", "b", "c"] },
+      });
+      expect(fn("/files/a/b%20c/d")).toEqual({
+        path: "/files/a/b%20c/d",
+        params: { path: ["a", "b c", "d"] },
+      });
+      expect(() => fn("/files/%E0%A4%A")).toThrow(URIError);
+
+      const upper = match("/files/*path", {
+        decode: (value) => value.toUpperCase(),
+      });
+      expect(upper("/files/a/b")).toEqual({
+        path: "/files/a/b",
+        params: { path: ["A", "B"] },
+      });
     });
   });
 

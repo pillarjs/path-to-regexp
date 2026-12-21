@@ -1,8 +1,12 @@
 const DEFAULT_DELIMITER = "/";
 const NOOP_VALUE = (value: string) => value;
-const ID_START = /^[$_\p{ID_Start}]$/u;
+const TEXT_RE = /[^\\:*{}()[\]+?!]+/y;
 const ID_CONTINUE = /^[$\u200c\u200d\p{ID_Continue}]$/u;
 const ID = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
+const ID_STICKY = /[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/uy;
+
+const decodeParam = (value: string) =>
+  value.includes("%") ? decodeURIComponent(value) : value;
 
 /**
  * Null object perf optimization. Faster than `Object.create(null)` and `{ __proto__: null }`.
@@ -152,7 +156,7 @@ export class PathError extends TypeError {
  */
 export function parse(str: string, options: ParseOptions = {}): TokenData {
   const { encodePath = NOOP_VALUE } = options;
-  const chars = [...str];
+  const pos = (i = index) => [...str.slice(0, i)].length;
   let index = 0;
 
   function consumeUntil(end: string): Token[] {
@@ -168,8 +172,16 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
       path = "";
     }
 
-    while (index < chars.length) {
-      const char = chars[index++];
+    while (index < str.length) {
+      TEXT_RE.lastIndex = index;
+      const text = TEXT_RE.exec(str);
+      if (text) {
+        path += text[0];
+        index = TEXT_RE.lastIndex;
+        if (index === str.length) break;
+      }
+
+      const char = str[index++];
 
       if (char === end) {
         writePath();
@@ -177,11 +189,11 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
       }
 
       if (char === "\\") {
-        if (index === chars.length) {
-          throw new PathError(`Unexpected end after \\ at index ${index}`, str);
+        if (index === str.length) {
+          throw new PathError(`Unexpected end after \\ at index ${pos()}`, str);
         }
 
-        path += chars[index++];
+        path += str[index++];
         continue;
       }
 
@@ -189,36 +201,36 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
         const type = char === ":" ? "param" : "wildcard";
         let name = "";
 
-        if (ID_START.test(chars[index])) {
-          do {
-            name += chars[index++];
-          } while (ID_CONTINUE.test(chars[index]));
-        } else if (chars[index] === '"') {
+        if (str[index] === '"') {
           let quoteStart = index;
 
-          while (index < chars.length) {
-            if (chars[++index] === '"') {
+          while (++index < str.length) {
+            if (str[index] === '"') {
               index++;
               quoteStart = 0;
               break;
             }
-
-            // Increment over escape characters.
-            if (chars[index] === "\\") index++;
-
-            name += chars[index];
+            if (str[index] === "\\" && ++index === str.length) break;
+            name += str[index];
           }
 
           if (quoteStart) {
             throw new PathError(
-              `Unterminated quote at index ${quoteStart}`,
+              `Unterminated quote at index ${pos(quoteStart)}`,
               str,
             );
+          }
+        } else {
+          ID_STICKY.lastIndex = index;
+          const m = ID_STICKY.exec(str);
+          if (m) {
+            name = m[0];
+            index = ID_STICKY.lastIndex;
           }
         }
 
         if (!name) {
-          throw new PathError(`Missing parameter name at index ${index}`, str);
+          throw new PathError(`Missing parameter name at index ${pos()}`, str);
         }
 
         writePath();
@@ -235,16 +247,12 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
         continue;
       }
 
-      if ("}()[]+?!".includes(char)) {
-        throw new PathError(`Unexpected ${char} at index ${index - 1}`, str);
-      }
-
-      path += char;
+      throw new PathError(`Unexpected ${char} at index ${pos(index - 1)}`, str);
     }
 
     if (end) {
       throw new PathError(
-        `Unexpected end at index ${index}, expected ${end}`,
+        `Unexpected end at index ${pos()}, expected ${end}`,
         str,
       );
     }
@@ -415,11 +423,17 @@ export function match<P extends ParamData>(
   const { decode = decodeURIComponent, delimiter = DEFAULT_DELIMITER } =
     options;
   const { regexp, keys } = pathToRegexp(path, options);
+  const decodeFn = decode === decodeURIComponent ? decodeParam : decode;
 
   const decoders = keys.map((key) => {
-    if (decode === false) return NOOP_VALUE;
-    if (key.type === "param") return decode;
-    return (value: string) => value.split(delimiter).map(decode);
+    if (decodeFn === false) return NOOP_VALUE;
+    if (key.type === "param") return decodeFn;
+    return (value: string) => {
+      const parts = value.split(delimiter);
+      return decodeFn === decodeParam && !value.includes("%")
+        ? parts
+        : parts.map(decodeFn);
+    };
   });
 
   return function match(input: string) {
@@ -691,9 +705,8 @@ function stringifyName(
       if (!token.value) continue;
 
       // Destructuring reads the first *code point*, matching `parse`, which
-      // iterates the path with `[...str]`. Indexing with `[0]` would read only the
-      // leading surrogate of an astral character, missing that the parser treats
-      // the whole character as `ID_Continue` and absorbs it into the name.
+      // absorbs following `ID_Continue` code points via `/u`. Indexing with
+      // `[0]` would read only the leading surrogate of an astral character.
       const [first] = token.value;
       if (ID_CONTINUE.test(first)) return quoteName(name);
     }
