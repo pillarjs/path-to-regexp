@@ -4,6 +4,7 @@
 
 [![NPM version][npm-image]][npm-url]
 [![NPM downloads][downloads-image]][downloads-url]
+[![Socket Badge][socket-badge-image]][socket-badge-url]
 [![Build status][build-image]][build-url]
 [![Build coverage][coverage-image]][coverage-url]
 [![License][license-image]][license-url]
@@ -210,6 +211,8 @@ MIT
 [npm-url]: https://npmjs.org/package/path-to-regexp
 [downloads-image]: https://img.shields.io/npm/dm/path-to-regexp
 [downloads-url]: https://npmjs.org/package/path-to-regexp
+[socket-badge-image]: https://badge.socket.dev/npm/package/path-to-regexp
+[socket-badge-url]: https://socket.dev/npm/package/path-to-regexp
 [build-image]: https://img.shields.io/github/actions/workflow/status/pillarjs/path-to-regexp/ci.yml?branch=master
 [build-url]: https://github.com/pillarjs/path-to-regexp/actions/workflows/ci.yml?query=branch%3Amaster
 [coverage-image]: https://img.shields.io/codecov/c/gh/pillarjs/path-to-regexp
