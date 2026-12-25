@@ -547,8 +547,8 @@ function toRegExpSource(
     while (index < tokens.length) {
       const token = tokens[index++];
       if (token.type !== "text") return result;
-      if (token.value.includes(delimiter)) break;
       result += token.value;
+      if (result.includes(delimiter)) break;
     }
   }
 
@@ -560,7 +560,7 @@ function toRegExpSource(
       result += value;
       wildcardBacktrack += value;
       prefix += token.value;
-      if (token.value.includes(delimiter)) hasSegmentWildcard = false;
+      if (prefix.includes(delimiter)) hasSegmentWildcard = false;
       continue;
     }
 
