@@ -276,6 +276,81 @@ describe("path-to-regexp", () => {
     },
   );
 
+  describe("multi-character delimiter across consecutive text tokens", () => {
+    it("should reset segment wildcard when delimiter spans adjacent text tokens", () => {
+      const splitData: TokenData = {
+        tokens: [
+          { type: "text", value: "/" },
+          { type: "wildcard", name: "a" },
+          { type: "text", value: "-" },
+          { type: "text", value: "-" },
+          { type: "param", name: "b" },
+          { type: "text", value: ".txt" },
+        ],
+      };
+
+      expect(pathToRegexp(splitData, { delimiter: "--" }).regexp.source).toBe(
+        pathToRegexp("/*a--:b.txt", { delimiter: "--" }).regexp.source,
+      );
+      expect(match(splitData, { delimiter: "--" })("/x--foo--.txt")).toBe(
+        false,
+      );
+      expect(match(splitData, { delimiter: "--" })("/x--foo.txt")).toEqual({
+        path: "/x--foo.txt",
+        params: { a: ["x"], b: "foo" },
+      });
+    });
+
+    it("should reset segment wildcard when delimiter spans an optional group boundary", () => {
+      const matchDash = match("/*a-{-}:b.txt", { delimiter: "--" });
+      expect(matchDash("/x--foo.txt")).toEqual({
+        path: "/x--foo.txt",
+        params: { a: ["x"], b: "foo" },
+      });
+      expect(matchDash("/x-foo.txt")).toEqual({
+        path: "/x-foo.txt",
+        params: { a: ["x"], b: "foo" },
+      });
+      expect(matchDash("/x--foo--.txt")).toEqual({
+        path: "/x--foo--.txt",
+        params: { a: ["x", "foo"], b: "-" },
+      });
+
+      const matchPct = match("/*a%2{5}:b.txt", { delimiter: "%25" });
+      expect(matchPct("/x%25foo.txt")).toEqual({
+        path: "/x%25foo.txt",
+        params: { a: ["x"], b: "foo" },
+      });
+      expect(matchPct("/x%25foo%25.txt")).toEqual({
+        path: "/x%25foo%25.txt",
+        params: { a: ["x", "foo"], b: "5" },
+      });
+    });
+
+    it("should detect delimiter spanning adjacent text tokens in param lookahead", () => {
+      const splitData: TokenData = {
+        tokens: [
+          { type: "text", value: "/" },
+          { type: "param", name: "a" },
+          { type: "text", value: "-" },
+          { type: "text", value: "-" },
+          { type: "text", value: "x" },
+          { type: "param", name: "b" },
+        ],
+      };
+
+      expect(pathToRegexp(splitData, { delimiter: "--" }).regexp.source).toBe(
+        pathToRegexp("/:a--x:b", { delimiter: "--" }).regexp.source,
+      );
+      expect(
+        pathToRegexp("/:a-{-}x:b", { delimiter: "--" }).regexp.source,
+      ).toBe(
+        pathToRegexp(["/:a--x:b", "/:a-x:b"], { delimiter: "--" }).regexp
+          .source,
+      );
+    });
+  });
+
   describe.each(COMPILE_TESTS)(
     "compile $path with $options",
     ({ path, options, tests }) => {
