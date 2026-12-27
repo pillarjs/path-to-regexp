@@ -338,7 +338,9 @@ function tokenToFunction(
 
   if (token.type === "wildcard" && encode !== false) {
     return (data, missing) => {
-      const value = data[token.name];
+      const value = Object.hasOwn(data, token.name)
+        ? data[token.name]
+        : undefined;
       if (value == null) {
         missing.push(token.name);
         return "";
@@ -368,7 +370,9 @@ function tokenToFunction(
   }
 
   return (data, missing) => {
-    const value = data[token.name];
+    const value = Object.hasOwn(data, token.name)
+      ? data[token.name]
+      : undefined;
     if (value == null) {
       missing.push(token.name);
       return "";

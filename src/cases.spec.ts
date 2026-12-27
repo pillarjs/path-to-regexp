@@ -403,6 +403,28 @@ export const COMPILE_TESTS: CompileTestSet[] = [
     },
     tests: [{ input: { test: "123" }, expected: "/123" }],
   },
+  {
+    // Inherited Object.prototype members are not parameter values.
+    path: "/:toString",
+    tests: [
+      { input: {}, expected: null },
+      { input: { toString: "123" }, expected: "/123" },
+    ],
+  },
+  {
+    path: "{/:toString}",
+    tests: [
+      { input: {}, expected: "" },
+      { input: { toString: "123" }, expected: "/123" },
+    ],
+  },
+  {
+    path: "{/*constructor}",
+    tests: [
+      { input: {}, expected: "" },
+      { input: { constructor: ["123"] }, expected: "/123" },
+    ],
+  },
 ];
 
 /**
