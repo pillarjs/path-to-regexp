@@ -1,5 +1,8 @@
 const DEFAULT_DELIMITER = "/";
 const NOOP_VALUE = (value: string) => value;
+const DEFAULT_DECODE = decodeURIComponent;
+const FAST_DECODE = (value: string) =>
+  value.length > 12 || value.includes("%") ? DEFAULT_DECODE(value) : value;
 const ID_START = /^[$_\p{ID_Start}]$/u;
 const ID_CONTINUE = /^[$\u200c\u200d\p{ID_Continue}]$/u;
 const ID = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
@@ -418,6 +421,16 @@ export function match<P extends ParamData>(
 
   const decoders = keys.map((key) => {
     if (decode === false) return NOOP_VALUE;
+    if (decode === DEFAULT_DECODE) {
+      if (key.type === "param") return FAST_DECODE;
+      return (value: string) => {
+        const parts = value.split(delimiter);
+        for (let j = 0; j < parts.length; j++) {
+          parts[j] = FAST_DECODE(parts[j]);
+        }
+        return parts;
+      };
+    }
     if (key.type === "param") return decode;
     return (value: string) => value.split(delimiter).map(decode);
   });
