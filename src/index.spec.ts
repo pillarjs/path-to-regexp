@@ -168,6 +168,43 @@ describe("path-to-regexp", () => {
     });
   });
 
+  describe("match decoding", () => {
+    it.each(["/%", "/%zz", "/%E0%A4%A"])(
+      "should return false for malformed percent-encoding: %s",
+      (input) => {
+        expect(match("/:id")(input)).toBe(false);
+      },
+    );
+
+    it("should return false for a malformed wildcard segment", () => {
+      expect(match("/*splat")("/ok/%zz")).toBe(false);
+    });
+
+    it("should still decode valid percent-encoding", () => {
+      expect(match("/:id")("/caf%C3%A9")).toEqual({
+        path: "/caf%C3%A9",
+        params: { id: "café" },
+      });
+    });
+
+    it("should keep the raw value when decode is disabled", () => {
+      expect(match("/:id", { decode: false })("/%zz")).toEqual({
+        path: "/%zz",
+        params: { id: "%zz" },
+      });
+    });
+
+    it("should rethrow non-URI errors from a custom decode function", () => {
+      const fn = match("/:id", {
+        decode: () => {
+          throw new TypeError("boom");
+        },
+      });
+
+      expect(() => fn("/x")).toThrow(new TypeError("boom"));
+    });
+  });
+
   describe("pathToRegexp errors", () => {
     it("should throw when missing text between params", () => {
       expect(() => pathToRegexp("/:foo:bar")).toThrow(

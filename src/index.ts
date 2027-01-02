@@ -434,7 +434,17 @@ export function match<P extends ParamData>(
 
       const key = keys[i - 1];
       const decoder = decoders[i - 1];
-      params[key.name] = decoder(m[i]);
+
+      try {
+        params[key.name] = decoder(m[i]);
+      } catch (err) {
+        // A malformed percent-encoding in the input (e.g. `/%zz`) makes the
+        // default `decodeURIComponent` throw a `URIError`. That input can
+        // never produce valid params, so report it as no match instead of
+        // letting untrusted input crash the caller.
+        if (err instanceof URIError) return false;
+        throw err;
+      }
     }
 
     return { path, params };
